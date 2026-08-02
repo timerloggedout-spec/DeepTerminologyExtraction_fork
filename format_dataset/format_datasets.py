@@ -47,12 +47,10 @@ datasets = os.listdir('not_formated_datasets/')
 
 if len(datasets) < 1:
 	print("ERROR: not_formated_datasets directory is empty")
-	sys.exit()
+	sys.exit(1)
 
-try:
+if '.DS_Store' in datasets:
 	datasets.remove('.DS_Store')
-except:
-	pass 
 
 filenames_list = []
 abstracts_list = []
@@ -62,6 +60,9 @@ datasets_error = []
 for dataset in datasets:
   
   save_dataset = True
+  filenames = []
+  abstracts = []
+  keywords = []
 
   try:
 	  path_abstracts, dirs_abstracts, files_abstracts = next(os.walk("not_formated_datasets/"+dataset+"/docsutf8")) 
@@ -78,21 +79,17 @@ for dataset in datasets:
 		  print("Keys number:", file_count_keys)
 		  print("")
 
-	  filenames = []
-	  abstracts = []
-	  keywords = []
-
 	  for item in files_keys:
 
 	    path_abs = "not_formated_datasets/"+dataset+"/docsutf8/"+item[:-4]+".txt"
-	    file_abs = open(path_abs, "rt", encoding="utf8")
-	    data_abs = file_abs.read()
+	    with open(path_abs, "rt", encoding="utf8") as file_abs:
+	      data_abs = file_abs.read()
 	    data_abs = data_abs.replace('\t','')
 	    data_abs = data_abs.replace('\n','. ')
 	    path_key = "not_formated_datasets/"+dataset+"/keys/"+item
 
-	    file_key = open(path_key, "rt", encoding="utf8")	    
-	    data_key = file_key.read()
+	    with open(path_key, "rt", encoding="utf8") as file_key:
+	      data_key = file_key.read()
 	    data_key = data_key.replace('\t','')
 	    words_key = data_key.split()
 
@@ -150,18 +147,18 @@ for dataset in datasets:
 
 	  print("Dataset loaded suscessfully " + dataset)
 
-  except:
-  	print("ERROR: Wrong dataset format " + dataset)
+  except (OSError, UnicodeDecodeError, StopIteration, statistics.StatisticsError) as error:
+  	print("ERROR: Wrong dataset format " + dataset + ": " + type(error).__name__ + ": " + str(error))
   	datasets_error.append(dataset)
   	save_dataset = False
 
-  if downsample_to > 0:
-  	print("Downsampling to ", downsample_to, "documents")
-  	filenames = filenames[:downsample_to]
-  	abstracts = abstracts[:downsample_to]
-  	keywords = keywords[:downsample_to]
+  if save_dataset:
+	  if downsample_to > 0:
+	  	print("Downsampling to ", downsample_to, "documents")
+	  	filenames = filenames[:downsample_to]
+	  	abstracts = abstracts[:downsample_to]
+	  	keywords = keywords[:downsample_to]
 
-  if save_dataset:	
 	  filenames_list.append(filenames)
 	  abstracts_list.append(abstracts)
 	  keywords_list.append(keywords)
@@ -230,15 +227,12 @@ for it in range(len(abstracts_list)):
 	test_list = half_list[:quarter_index]
 	valid_list = half_list[quarter_index:]
 
-	dirName = 'formated_datasets/'+datasets[it]
+	dirName = 'formated_datasets/'+datasets_list[it]
 
-	try:
-		os.makedirs(dirName)
-		print('Directory: ',dirName," created")
-	except:
-		pass
+	os.makedirs(dirName, exist_ok=True)
+	print('Directory: ',dirName," created")
 
-	output_path = 'formated_datasets/'+datasets[it]+'/'
+	output_path = dirName+'/'
 
 	with codecs.open(output_path+"train.txt", "w", "utf-8-sig") as f:
 
@@ -295,5 +289,9 @@ for it in range(len(abstracts_list)):
 		      f.write(word + '\tO\n')
 		  
 		  f.write('\n')
+
+if datasets_error:
+	print("ERROR: the following datasets could not be converted: " + ', '.join(datasets_error))
+	sys.exit(1)
 
 print("__________ Script execution completed __________")

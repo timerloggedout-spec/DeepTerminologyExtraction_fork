@@ -11,28 +11,36 @@ import os
 try:
 	from flair.models import SequenceTagger
 	from flair.data import Sentence
-except:
-	print("ERROR: 'FLAIR' libray not found, please write the command 'pip3 install flair'. ")
+except ImportError as error:
+	print("ERROR: 'FLAIR' libray not found, please write the command 'pip3 install flair'. (" + str(error) + ")")
+	sys.exit(1)
 
 # Files loading
 if not os.path.isfile('model.pt'):
 	print("ERROR: 'model.pt' does not exist, please follow the instructions in README.txt to download the model.")
-	sys.exit()
+	sys.exit(1)
 
 try:
 	with open('input.txt') as f:
 		lines = f.readlines()
-except IOError:
+except FileNotFoundError:
 	print("ERROR: 'input.txt' file does not exist. Please create the file in this directory.")
-	sys.exit()
+	sys.exit(1)
+except OSError as error:
+	print("ERROR: 'input.txt' file could not be read: " + str(error))
+	sys.exit(1)
 
-model = SequenceTagger.load('model.pt')	
+if not lines or not lines[0].strip():
+	print("ERROR: 'input.txt' file empty. Please intruduce the text in 'input.txt'.")
+	sys.exit(1)
 
 try:
-	sentence = Sentence(lines[0])
-except:
-	print("ERROR: 'input.txt' file empty. Please intruduce the text in 'input.txt'.")
-	sys.exit()
+	model = SequenceTagger.load('model.pt')
+except Exception as error:
+	print("ERROR: 'model.pt' could not be loaded: " + type(error).__name__ + ": " + str(error))
+	sys.exit(1)
+
+sentence = Sentence(lines[0])
 
 # Tag preddiction
 model.predict(sentence)
@@ -42,17 +50,19 @@ labeled = sentence.to_tagged_string()
 # Output processing
 wordList = labeled.split()
 
-it2 = -1
 keywords = []
+temp = None
 for i in range(len(wordList)):
 	if wordList[i] == "<B-KEY>":
-		temp = []
-		temp.append(wordList[i-1])
+		temp = [wordList[i-1]]
 		keywords.append(temp)
 
 	elif wordList[i] == "<I-KEY>":
+		if temp is None:
+			print("WARNING: found an 'I-KEY' tag without a preceding 'B-KEY' tag, starting a new keyphrase.")
+			temp = []
+			keywords.append(temp)
 		temp.append(wordList[i-1])
-		keywords.append(temp)
 
 str_keyword = []
 for item in keywords:
@@ -64,8 +74,12 @@ temp2 = ["ORIGINAL TEXT",lines[0],"","TEXT WITH TAGS",labeled,"","KEYWORDS"]
 
 totxt = temp2 + str_keyword
 
-with open('output.txt', 'w') as f:
-    for item in totxt:
-        f.write("%s\n" % item)
+try:
+    with open('output.txt', 'w') as f:
+        for item in totxt:
+            f.write("%s\n" % item)
+except OSError as error:
+    print("ERROR: 'output.txt' file could not be written: " + str(error))
+    sys.exit(1)
 
 print("__________ Script execution completed __________")
